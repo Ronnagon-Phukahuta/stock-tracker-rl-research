@@ -1,0 +1,37 @@
+# ── Core ML / RL ─────────────────────────────────────────────────────────────
+torch>=2.3.0                     # PyTorch with CUDA 12 support
+stable-baselines3>=2.3.0         # PPO, SAC, A2C implementations
+gymnasium>=0.29.0                # Standard RL env interface
+sb3-contrib>=2.3.0               # Extra algorithms (TQC, etc.)
+
+# ── JAX (N-Body physics simulation) ──────────────────────────────────────────
+# Windows/CUDA: install manually with:
+#   pip install "jax[cuda12]" -f https://storage.googleapis.com/jax-releases/jax_cuda_releases.html
+# CPU fallback (works on any OS):
+#   pip install jax
+jax>=0.4.28
+flax>=0.8.4                      # JAX neural nets (optional, for JAX-native policy)
+
+# ── Hyperparameter tuning ─────────────────────────────────────────────────────
+optuna>=3.6.0
+optuna-dashboard>=0.15.0
+
+# ── Data ─────────────────────────────────────────────────────────────────────
+polars>=0.20.0
+pandas>=2.2.0
+numpy>=1.26.0
+pyarrow>=15.0.0
+
+# ── Monitoring / logging ──────────────────────────────────────────────────────
+tensorboard>=2.16.0
+rich>=13.7.0                     # Pretty progress output
+
+# ── Utils ─────────────────────────────────────────────────────────────────────
+pyyaml>=6.0
+scipy>=1.13.0
+scikit-learn>=1.4.0
+yfinance>=0.2.40                 # Fallback data download
+
+# ── Dev ───────────────────────────────────────────────────────────────────────
+pytest>=8.0.0
+ruff>=0.4.0
