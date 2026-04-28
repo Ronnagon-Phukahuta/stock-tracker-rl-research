@@ -1,0 +1,36 @@
+# BTC-only environment configuration (isolated from equity configs)
+features_path: data/features/btc_ml_features.parquet
+
+universe: explicit
+tickers: ["BTC-USD"]
+universe_cap: 1
+universe_rank_by: alphabetical
+stock_prices_path: data/analytics/btc_prices.parquet
+universe_min_history_days: 1000
+
+zscore_window: 84
+force_topk_neighbors: 1
+force_topk_recompute_every_steps: 10_000
+
+universe_max_corr_gb: 0.2
+allow_large_universe: true
+
+episode_length: 252
+calmar_window_days: 90
+
+max_drawdown_hard: -0.30
+lambda_dd: 1.5
+step_penalty: 0.0001
+reward_scale: 10.0
+transaction_cost: 0.0010
+risk_free_rate_annual: 0.00
+sharpe_min_days: 60
+
+walk_forward:
+  enabled: true
+  train_start_date: "2019-01-01"
+  train_end_date: "2023-12-31"
+  test_start_date: "2024-01-01"
+  burn_in_days: 84
+
+use_gpu: null

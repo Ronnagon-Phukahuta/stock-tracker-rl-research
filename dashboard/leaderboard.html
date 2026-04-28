@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Race — RL Portfolio</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --border: #2e3347;
+    --text: #e2e4f0; --text2: #8b90a8; --accent: #4f8ef7; --success: #34c77b;
+    --danger: #f05454; --warning: #f5a623;
+  }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.45; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; gap: 12px;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 15px; font-weight: 600; }
+  .dash-nav { display: flex; gap: 12px; }
+  .dash-nav a { color: var(--accent); text-decoration: none; font-size: 13px; font-weight: 500; }
+  .dash-nav a:hover { text-decoration: underline; }
+  .header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  #gpu-widget {
+    font-size: 11px; color: var(--text2); padding: 6px 10px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface2); white-space: nowrap;
+  }
+  #gpu-widget strong { color: var(--text); font-weight: 600; }
+  #gpu-widget.warn strong { color: var(--warning); }
+  main { padding: 20px 24px; max-width: 1480px; margin: 0 auto; }
+
+  .hero-note {
+    font-size: 12.5px; color: var(--text2); line-height: 1.55; margin-bottom: 14px;
+    padding: 12px 14px; background: var(--surface2); border-radius: 8px;
+    border-left: 3px solid var(--accent);
+  }
+  .hero-note code { font-size: 11px; background: var(--surface); padding: 2px 6px; border-radius: 4px; }
+
+  .toolbar {
+    display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    margin-bottom: 14px;
+  }
+  .toolbar-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .toolbar label { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 8px; }
+  .toolbar select {
+    padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); font-size: 12px;
+  }
+  #limit-hint { font-size: 12px; color: var(--text2); max-width: 520px; line-height: 1.5; }
+  #live-pulse {
+    font-size: 12px; color: var(--success); font-weight: 600;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: 0.55; } }
+
+  .vitals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .vital-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 11px;
+    border-left: 4px solid var(--text2);
+    min-height: 112px;
+  }
+  .vital-card.health-green { border-left-color: var(--success); }
+  .vital-card.health-yellow { border-left-color: var(--warning); }
+  .vital-card.health-red { border-left-color: var(--danger); }
+  .vital-led {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .vital-led.g { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .vital-led.y { background: var(--warning); }
+  .vital-led.r { background: var(--danger); }
+  .vital-run {
+    font-size: 10.5px; font-family: ui-monospace, monospace;
+    word-break: break-all; color: var(--accent); margin-bottom: 6px;
+  }
+  .vital-metric { font-size: 16px; font-weight: 700; color: var(--text); }
+  .vital-sub { font-size: 11px; color: var(--text2); margin-top: 4px; line-height: 1.35; }
+  .vital-tag { font-size: 10px; color: var(--text2); margin-top: 6px; }
+
+  .lb-section {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px; margin-bottom: 18px; overflow-x: auto;
+  }
+  .lb-title {
+    font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase;
+    letter-spacing: 0.06em; margin-bottom: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; min-width: 780px; }
+  thead th {
+    font-size: 11px; font-weight: 600; color: var(--text2); text-align: left;
+    padding: 8px 10px; border-bottom: 1px solid var(--border); text-transform: uppercase;
+  }
+  tbody td { padding: 10px; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(79,142,247,0.04); }
+  .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+  .pill {
+    display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px;
+  }
+  .pill-on { background: rgba(52,199,123,0.15); color: var(--success); }
+  .pill-off { background: var(--surface2); color: var(--text2); }
+
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px;
+    margin-bottom: 18px;
+  }
+  .chart-wrap { position: relative; height: 440px; }
+  .heatmap-wrap { overflow: auto; max-width: 100%; }
+  .heatmap-grid { border-collapse: collapse; min-width: 560px; }
+  .heatmap-grid th, .heatmap-grid td {
+    border: 1px solid var(--border); padding: 6px; text-align: center; font-size: 11px;
+  }
+  .heatmap-grid th { color: var(--text2); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .hm-legend { font-size: 11px; color: var(--text2); margin-top: 8px; }
+  .hm-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  #last-update { font-size: 12px; color: var(--text2); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Live Race — Grand Prix</h1>
+    <nav class="dash-nav">
+      <a href="/">Detail</a>
+      <a href="/leaderboard.html">Live Race</a>
+      <a href="/compare_legacy.html">RL vs ML</a>
+      <a href="/btc.html">BTC Board</a>
+    </nav>
+  </div>
+  <div class="header-right">
+    <span id="live-pulse">● LIVE · 5s</span>
+    <div id="gpu-widget">GPU: …</div>
+    <span id="last-update">–</span>
+  </div>
+</header>
+
+<main>
+  <div class="hero-note">
+    <strong style="color:var(--text);">เลเยอร์ 1 — Independent runs (หลายโปรเซส / หลาย terminal):</strong>
+    แต่ละ <code>python scripts/train.py --run-id …</code> เขียน log คนละไฟล์ → กราฟและตารางด้านล่างเปรียบเหมือนรถหลายคันแข่งกันแบบเรียลไทม์ (auto-refresh ทุก 5 วินาที)<br>
+    <strong style="color:var(--text);">เลเยอร์ 2 — VectorEnv (หลาย env ในรันเดียว):</strong>
+    ถ้า SB3 ห่อด้วย VecEnv ระบบจะรายงาน <code>parallel_envs</code> ที่หน้า Detail; การแตกราย worker ต้อง instrument เพิ่ม (ยังไม่ครบทุกเส้นทาง) — การ์ดด้านล่างโชว์จำนวน env และ top weight จาก <em>policy eval</em> (รวมทุก worker เข้าโมเดลเดียว)
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-controls">
+      <label>Metric
+        <select id="metric-select" aria-label="Chart metric">
+          <option value="mean_calmar" selected>OOS mean Calmar</option>
+          <option value="best_calmar">Best Calmar (run max)</option>
+          <option value="mean_cagr">OOS mean CAGR</option>
+          <option value="mean_maxdd">OOS mean max DD</option>
+          <option value="mean_reward">Mean episode reward</option>
+        </select>
+      </label>
+      <label>X-axis
+        <select id="xaxis-select" aria-label="Horizontal axis">
+          <option value="pct">Training %</option>
+          <option value="steps">Env steps (global)</option>
+        </select>
+      </label>
+      <label>Ranking
+        <select id="sort-select" aria-label="Table sort">
+          <option value="live">Live race (latest Calmar)</option>
+          <option value="best">Hall of fame (best Calmar)</option>
+        </select>
+      </label>
+      <label>Smoothing
+        <select id="smooth-select" aria-label="Line smoothing">
+          <option value="none" selected>None</option>
+          <option value="ema10">EMA(10)</option>
+          <option value="sma10">SMA(10)</option>
+        </select>
+      </label>
+    </div>
+    <p class="hint" id="limit-hint">Loading…</p>
+  </div>
+
+  <div class="lb-title">Node vital signs (same order as ranking)</div>
+  <div class="vitals-grid" id="vitals-grid"></div>
+
+  <div class="chart-card">
+    <div class="lb-title">Growth overlay — one line per experiment</div>
+    <div class="chart-wrap"><canvas id="cmp-chart"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="lb-title">N-Body interaction heatmap (top-weight tickers)</div>
+    <div class="hm-toolbar">
+      <label>Run
+        <select id="hm-run-select" aria-label="Heatmap run"></select>
+      </label>
+      <label>Top-K
+        <select id="hm-topk-select" aria-label="Heatmap topk">
+          <option value="6">6</option>
+          <option value="8" selected>8</option>
+          <option value="10">10</option>
+          <option value="12">12</option>
+        </select>
+      </label>
+      <span class="hint" id="hm-hint">Loading interaction…</span>
+    </div>
+    <div class="heatmap-wrap" id="hm-wrap"></div>
+    <div class="hm-legend">Color: blue (negative corr) → neutral (0) → red (positive corr)</div>
+  </div>
+
+  <div class="lb-section">
+    <div class="lb-title" id="table-title">Live standings</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Run</th>
+          <th>Algo</th>
+          <th>ENVs</th>
+          <th>Steps/s</th>
+          <th>Prog</th>
+          <th>Best Calmar</th>
+          <th>Latest Calmar</th>
+          <th>Top weight</th>
+          <th>Evals</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="lb-body"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+const BASELINE = { calmar: 1.2829, cagr: 0.138, max_dd: -0.107 };
+let LEGACY_BEST = { label: 'V76', calmar: 1.7526 };
+
+Chart.defaults.color = '#8b90a8';
+Chart.defaults.borderColor = '#2e3347';
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+Chart.defaults.font.size = 11;
+
+function hslColor(i, n) {
+  const h = Math.round((i * 360) / Math.max(n, 1)) % 360;
+  return `hsl(${h}, 62%, 55%)`;
+}
+
+function baselineY(metric) {
+  if (metric === 'mean_calmar' || metric === 'best_calmar') return BASELINE.calmar;
+  if (metric === 'mean_cagr') return BASELINE.cagr;
+  if (metric === 'mean_maxdd') return BASELINE.max_dd;
+  return null;
+}
+
+function yAxisLabel(metric) {
+  const m = {
+    mean_calmar: 'Calmar',
+    best_calmar: 'Calmar',
+    mean_cagr: 'CAGR (ratio)',
+    mean_maxdd: 'Max DD (ratio)',
+    mean_reward: 'Reward',
+  };
+  return m[metric] || metric;
+}
+
+function fmtY(metric, y) {
+  if (metric === 'mean_cagr' || metric === 'mean_maxdd') return (y * 100).toFixed(2) + '%';
+  if (metric === 'mean_reward') return y.toFixed(4);
+  return y.toFixed(4);
+}
+
+let cmpChart = null;
+let currentRuns = [];
+
+function ensureChart() {
+  if (cmpChart) return;
+  const ctx = document.getElementById('cmp-chart').getContext('2d');
+  cmpChart = new Chart(ctx, {
+    type: 'line',
+    data: { datasets: [] },
+    options: {
+      parsing: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 220 },
+      interaction: { mode: 'nearest', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'right',
+          align: 'start',
+          maxHeight: 400,
+          labels: { boxWidth: 10, padding: 5, font: { size: 9 } },
+        },
+        tooltip: {
+          callbacks: {
+            label(ctx) {
+              const y = ctx.parsed.y;
+              if (y === undefined) return ` ${ctx.dataset.label}`;
+              const m = document.getElementById('metric-select').value;
+              return ` ${ctx.dataset.label}: ${fmtY(m, y)}`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          min: 0,
+          title: { display: true, text: 'Training progress %', font: { size: 11 } },
+          grid: { color: '#1e2130' },
+        },
+        y: {
+          title: { display: true, text: 'Calmar', font: { size: 11 } },
+          grid: { color: '#1e2130' },
+        },
+      },
+      elements: { line: { tension: 0.2 } },
+    },
+  });
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function ledClass(h) {
+  if (h === 'green') return 'g';
+  if (h === 'red') return 'r';
+  return 'y';
+}
+
+function renderVitals(runs) {
+  const grid = document.getElementById('vitals-grid');
+  grid.innerHTML = '';
+  if (!runs.length) {
+    grid.innerHTML = '<p style="color:var(--text2);font-size:13px;">No run logs under <code>experiments/runs/</code> yet.</p>';
+    return;
+  }
+  runs.forEach((r) => {
+    const underLegacy = r.latest_calmar != null && LEGACY_BEST.calmar != null && r.latest_calmar < LEGACY_BEST.calmar;
+    const h = underLegacy ? 'red' : (r.health || 'yellow');
+    const card = document.createElement('div');
+    card.className = 'vital-card health-' + h;
+    const cm = r.latest_calmar != null ? r.latest_calmar.toFixed(3) : '–';
+    const dom = r.dominant_ticker ? r.dominant_ticker + (r.dominant_weight != null ? ' · ' + (r.dominant_weight * 100).toFixed(1) + '%' : '') : '—';
+    const sps = r.steps_per_sec != null ? r.steps_per_sec.toLocaleString() + ' steps/s' : '—';
+    const pe = r.parallel_envs != null ? r.parallel_envs : 1;
+    card.innerHTML = `
+      <div><span class="vital-led ${ledClass(h)}"></span><span style="font-size:11px;color:var(--text2);">${h.toUpperCase()}</span></div>
+      <div class="vital-run">${escapeHtml(String(r.run_id)).slice(0, 42)}${String(r.run_id).length > 42 ? '…' : ''}</div>
+      <div class="vital-metric">Calmar ${cm}</div>
+      <div class="vital-sub">${escapeHtml(dom)}</div>
+      <div class="vital-tag">${sps} · ${pe} env(s)</div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderTable(runs) {
+  const tbody = document.getElementById('lb-body');
+  tbody.innerHTML = '';
+  const sortLabel = document.getElementById('sort-select').value === 'live' ? 'latest' : 'best';
+  runs.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    const bc = r.best_calmar != null ? r.best_calmar.toFixed(4) : '–';
+    const lc = r.latest_calmar != null ? r.latest_calmar.toFixed(4) : '–';
+    const pct = r.pct_complete != null ? r.pct_complete.toFixed(1) + '%' : '–';
+    const underLegacy = r.latest_calmar != null && LEGACY_BEST.calmar != null && r.latest_calmar < LEGACY_BEST.calmar;
+    const st = underLegacy
+      ? '<span class="pill pill-off">Under ML ref</span>'
+      : r.training_active
+      ? '<span class="pill pill-on">Training</span>'
+      : '<span class="pill pill-off">Idle</span>';
+    const q = r.run_id === '_legacy' ? 'legacy' : r.run_id;
+    const link = `/\?run=${encodeURIComponent(q)}`;
+    const dom = r.dominant_ticker
+      ? `${escapeHtml(r.dominant_ticker)} ${r.dominant_weight != null ? (r.dominant_weight * 100).toFixed(1) + '%' : ''}`
+      : '–';
+    const sps = r.steps_per_sec != null ? r.steps_per_sec.toFixed(0) : '–';
+    const pe = r.parallel_envs != null ? r.parallel_envs : '–';
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td class="mono">${escapeHtml(String(r.run_id))}</td>
+      <td>${escapeHtml(String(r.algo || '–'))}</td>
+      <td>${pe}</td>
+      <td class="mono">${sps}</td>
+      <td>${pct}</td>
+      <td>${bc}</td>
+      <td>${lc}</td>
+      <td style="font-size:12px;">${dom}</td>
+      <td>${r.n_evals ?? 0}</td>
+      <td>${st}</td>
+      <td><a href="${link}" style="color:var(--accent);font-size:12px;">Telemetry</a></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('table-title').textContent =
+    `Live standings · sorted by ${sortLabel} Calmar · ${runs.length} nodes`;
+}
+
+function corrColor(v) {
+  if (v == null || Number.isNaN(Number(v))) return 'rgba(255,255,255,0.04)';
+  const x = Math.max(-1, Math.min(1, Number(v)));
+  if (x >= 0) {
+    const a = 0.12 + x * 0.45;
+    return `rgba(240,84,84,${a.toFixed(3)})`;
+  }
+  const a = 0.12 + Math.abs(x) * 0.45;
+  return `rgba(79,142,247,${a.toFixed(3)})`;
+}
+
+function renderInteractionHeatmap(data) {
+  const wrap = document.getElementById('hm-wrap');
+  const hint = document.getElementById('hm-hint');
+  if (!data || !data.ok) {
+    wrap.innerHTML = '';
+    hint.textContent = data?.reason ? `Interaction unavailable: ${data.reason}` : 'Interaction unavailable';
+    return;
+  }
+  const t = data.tickers || [];
+  const c = data.corr || [];
+  const w = data.weights || [];
+  if (!t.length || !c.length) {
+    wrap.innerHTML = '';
+    hint.textContent = 'No interaction data';
+    return;
+  }
+
+  let html = '<table class="heatmap-grid"><thead><tr><th>Ticker</th>';
+  for (let j = 0; j < t.length; j++) {
+    html += `<th>${escapeHtml(t[j])}<br><span style="font-size:10px;color:var(--text2)">${(Number(w[j] || 0) * 100).toFixed(1)}%</span></th>`;
+  }
+  html += '</tr></thead><tbody>';
+  for (let i = 0; i < t.length; i++) {
+    html += `<tr><th>${escapeHtml(t[i])}</th>`;
+    for (let j = 0; j < t.length; j++) {
+      const v = Number(c?.[i]?.[j] ?? 0);
+      html += `<td style="background:${corrColor(v)}">${v.toFixed(2)}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  const step = data.step != null ? `step ${Number(data.step).toLocaleString()}` : 'latest';
+  hint.textContent = `Run ${data.run_id || 'unknown'} · ${step}`;
+}
+
+function syncHeatmapRunOptions(runs) {
+  const sel = document.getElementById('hm-run-select');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  for (const r of runs) {
+    const opt = document.createElement('option');
+    opt.value = r.run_id;
+    opt.textContent = String(r.run_id);
+    sel.appendChild(opt);
+  }
+  if (prev && runs.some(r => String(r.run_id) === prev)) sel.value = prev;
+}
+
+async function refreshInteraction() {
+  if (!currentRuns.length) return;
+  const run = document.getElementById('hm-run-select').value || currentRuns[0].run_id;
+  const topk = document.getElementById('hm-topk-select').value || '8';
+  try {
+    const res = await fetch('/api/interaction?run=' + encodeURIComponent(run) + '&topk=' + encodeURIComponent(topk));
+    if (!res.ok) throw new Error('interaction');
+    const data = await res.json();
+    renderInteractionHeatmap(data);
+  } catch {
+    renderInteractionHeatmap({ ok: false, reason: 'fetch_error' });
+  }
+}
+
+function renderCompare(data, metric) {
+  ensureChart();
+  const series = data.series || [];
+  const n = series.length;
+  const xAxis = data.x_axis || 'pct';
+  const datasets = [];
+  const y0 = baselineY(metric);
+
+  let maxX = xAxis === 'steps' ? 1 : 100;
+  if (xAxis === 'steps') {
+    for (const s of series) {
+      for (const p of s.points || []) maxX = Math.max(maxX, p.x);
+    }
+    maxX = Math.max(maxX * 1.02, 1);
+  }
+
+  if (y0 != null && (metric === 'mean_calmar' || metric === 'best_calmar' || metric === 'mean_cagr' || metric === 'mean_maxdd')) {
+    datasets.push({
+      label: 'T00006 baseline',
+      data: [{ x: 0, y: y0 }, { x: maxX, y: y0 }],
+      borderColor: '#f5a623',
+      borderDash: [6, 4],
+      pointRadius: 0,
+      borderWidth: 1,
+      tension: 0,
+      parsing: false,
+    });
+  }
+  if (metric === 'mean_calmar' || metric === 'best_calmar') {
+    datasets.push({
+      label: `${LEGACY_BEST.label} benchmark`,
+      data: [{ x: 0, y: LEGACY_BEST.calmar }, { x: maxX, y: LEGACY_BEST.calmar }],
+      borderColor: '#ff6b81',
+      borderDash: [4, 4],
+      pointRadius: 0,
+      borderWidth: 1,
+      tension: 0,
+      parsing: false,
+    });
+  }
+
+  function smoothPoints(pts) {
+    const mode = (document.getElementById('smooth-select')?.value || 'none').toLowerCase();
+    if (mode === 'none') return pts;
+    if (mode === 'ema10') {
+      const alpha = 2 / (10 + 1);
+      let prev = null;
+      return pts.map((p) => {
+        const y = prev == null ? p.y : alpha * p.y + (1 - alpha) * prev;
+        prev = y;
+        return { x: p.x, y };
+      });
+    }
+    if (mode === 'sma10') {
+      const out = [];
+      const w = [];
+      for (const p of pts) {
+        w.push(p.y);
+        if (w.length > 10) w.shift();
+        const y = w.reduce((a, b) => a + b, 0) / w.length;
+        out.push({ x: p.x, y });
+      }
+      return out;
+    }
+    return pts;
+  }
+
+  series.forEach((s, i) => {
+    const pts = smoothPoints((s.points || []).map((p) => ({ x: p.x, y: p.y })));
+    datasets.push({
+      label: `${s.run_id}`.slice(0, 22) + (s.training_active ? ' ●' : ''),
+      data: pts,
+      borderColor: hslColor(i, n),
+      backgroundColor: 'transparent',
+      pointRadius: 0,
+      borderWidth: 1.5,
+      parsing: false,
+      spanGaps: true,
+    });
+  });
+
+  cmpChart.data.datasets = datasets;
+  cmpChart.options.scales.y.title.text = yAxisLabel(metric);
+  cmpChart.options.scales.x.title.text =
+    xAxis === 'steps' ? 'Environment steps (global counter)' : 'Training progress %';
+  cmpChart.options.scales.x.max = xAxis === 'steps' ? maxX : 100;
+  cmpChart.update('none');
+}
+
+function getLimit() {
+  const q = new URLSearchParams(location.search).get('limit');
+  const n = parseInt(q, 10);
+  if (Number.isFinite(n) && n >= 1) return Math.min(n, 50);
+  return 20;
+}
+
+function getSort() {
+  return document.getElementById('sort-select').value;
+}
+
+function getXAxis() {
+  return document.getElementById('xaxis-select').value;
+}
+
+async function fetchLeaderboard(limit) {
+  const sort = getSort();
+  const res = await fetch('/api/leaderboard?limit=' + limit + '&sort=' + encodeURIComponent(sort));
+  if (!res.ok) throw new Error('leaderboard');
+  return res.json();
+}
+
+async function fetchCompare(metric, limit) {
+  const sort = getSort();
+  const x_axis = getXAxis();
+  const res = await fetch(
+    '/api/compare?limit=' +
+      limit +
+      '&metric=' +
+      encodeURIComponent(metric) +
+      '&sort=' +
+      encodeURIComponent(sort) +
+      '&x_axis=' +
+      encodeURIComponent(x_axis)
+  );
+  if (!res.ok) throw new Error('compare');
+  return res.json();
+}
+
+async function fetchLegacyBenchmark() {
+  try {
+    const res = await fetch('/api/legacy-compare?limit=5&ml_id_family=v');
+    if (!res.ok) return;
+    const data = await res.json();
+    const b = data?.benchmarks || {};
+    const v = Number(b.v76_calmar);
+    const bm = Number(b.best_ml_calmar);
+    if (Number.isFinite(v)) {
+      LEGACY_BEST = { label: 'V76', calmar: v };
+      return;
+    }
+    if (Number.isFinite(bm)) {
+      LEGACY_BEST = { label: 'Best ML', calmar: bm };
+    }
+  } catch {}
+}
+
+async function pollGpu() {
+  const el = document.getElementById('gpu-widget');
+  try {
+    const res = await fetch('/api/gpu');
+    const g = await res.json();
+    if (!g.available) {
+      el.textContent = 'GPU: n/a';
+      el.className = '';
+      return;
+    }
+    el.className = g.temp_c >= 83 ? 'warn' : '';
+    el.innerHTML = `GPU <strong>${g.temp_c.toFixed(0)}°C</strong> · VRAM <strong>${g.memory_used_mb.toFixed(0)}</strong> / ${g.memory_total_mb.toFixed(0)} MB`;
+  } catch {
+    el.textContent = 'GPU: …';
+  }
+}
+
+async function refresh() {
+  try {
+    const metric = document.getElementById('metric-select').value;
+    const lim = getLimit();
+    const [lb, cmp] = await Promise.all([fetchLeaderboard(lim), fetchCompare(metric, lim), fetchLegacyBenchmark()]);
+    const runs = lb.runs || [];
+    currentRuns = runs;
+    renderVitals(runs);
+    renderTable(runs);
+    renderCompare(cmp, metric);
+    syncHeatmapRunOptions(runs);
+    await refreshInteraction();
+    const sm = lb.sort_mode || getSort();
+    document.getElementById('limit-hint').innerHTML =
+      `<strong>${runs.length}</strong> / top <strong>${lim}</strong> slot(s) · sort: <code>${escapeHtml(sm)}</code> · ML ref: <code>${escapeHtml(LEGACY_BEST.label)}=${LEGACY_BEST.calmar.toFixed(3)}</code> · refresh 5s · URL <code>?limit=30</code> (max 50)`;
+    document.getElementById('last-update').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  } catch {
+    document.getElementById('last-update').textContent = 'Connection error';
+  }
+}
+
+document.getElementById('metric-select').addEventListener('change', refresh);
+document.getElementById('xaxis-select').addEventListener('change', refresh);
+document.getElementById('sort-select').addEventListener('change', refresh);
+document.getElementById('smooth-select').addEventListener('change', refresh);
+document.getElementById('hm-run-select').addEventListener('change', () => refreshInteraction());
+document.getElementById('hm-topk-select').addEventListener('change', () => refreshInteraction());
+
+refresh();
+pollGpu();
+setInterval(refresh, 5000);
+setInterval(pollGpu, 5000);
+</script>
+</body>
+</html>

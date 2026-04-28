@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RL Portfolio Training Monitor</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3347;
+    --text: #e2e4f0;
+    --text2: #8b90a8;
+    --accent: #4f8ef7;
+    --success: #34c77b;
+    --danger: #f05454;
+    --warning: #f5a623;
+    --neutral: #8b90a8;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+  .header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
+  #gpu-widget {
+    font-size: 11px;
+    color: var(--text2);
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    white-space: nowrap;
+  }
+  #gpu-widget strong { color: var(--text); font-weight: 600; }
+  #gpu-widget.warn strong { color: var(--warning); }
+
+  #status-badge {
+    font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .badge-active  { color: var(--success); border-color: var(--success); }
+  .badge-idle    { color: var(--text2); }
+  .badge-done    { color: var(--accent); border-color: var(--accent); }
+  #last-update   { font-size: 12px; color: var(--text2); }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .dash-nav { display: flex; gap: 12px; align-items: center; }
+  .dash-nav a { color: var(--accent); text-decoration: none; font-size: 13px; font-weight: 500; }
+  .dash-nav a:hover { text-decoration: underline; }
+  .run-label { font-size: 12px; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+  .run-select {
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 12px;
+    max-width: 280px;
+  }
+
+  main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+
+  .api-error {
+    display: none;
+    background: rgba(240, 84, 84, 0.1);
+    border: 1px solid var(--danger);
+    color: #f8a0a0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+
+  .parallel-banner {
+    display: none;
+    font-size: 12px;
+    color: var(--text2);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin-bottom: 14px;
+    line-height: 1.45;
+  }
+
+  .progress-section { margin-bottom: 20px; }
+  .progress-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .progress-label { font-size: 13px; color: var(--text2); }
+  .progress-pct   { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .progress-bar-bg {
+    height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: var(--accent); border-radius: 3px;
+    transition: width 0.6s ease;
+  }
+  .progress-meta { display: flex; gap: 24px; margin-top: 10px; flex-wrap: wrap; }
+  .meta-item { font-size: 12px; color: var(--text2); }
+  .meta-item span { color: var(--text); font-weight: 500; }
+
+  .view-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .view-row .hint { font-size: 12px; color: var(--text2); }
+  .segment {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface2);
+  }
+  .segment button {
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .segment button:hover { color: var(--text); }
+  .segment button.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .stat-value { font-size: 22px; font-weight: 700; }
+  .stat-sub   { font-size: 11px; color: var(--text2); margin-top: 4px; }
+  .stat-sub .target { color: var(--text2); }
+  .col-success { color: var(--success); }
+  .col-danger  { color: var(--danger); }
+  .col-warning { color: var(--warning); }
+  .col-accent  { color: var(--accent); }
+  .col-neutral { color: var(--text2); }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .charts-grid-full {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .chart-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .chart-sub { font-size: 11px; color: var(--text2); margin-bottom: 10px; }
+  .chart-wrap  { position: relative; height: 200px; }
+  .chart-wrap-tall { height: 280px; }
+
+  .compare-section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; overflow-x: auto; }
+  .compare-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  thead th {
+    font-size: 11px; font-weight: 600; color: var(--text2); text-align: left;
+    padding: 6px 10px; border-bottom: 1px solid var(--border);
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  tbody td { padding: 9px 10px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child td { border-bottom: none; }
+  .pill {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .pill-success { background: rgba(52,199,123,0.15); color: var(--success); }
+  .pill-danger  { background: rgba(240,84,84,0.15);  color: var(--danger); }
+  .pill-warning { background: rgba(245,166,35,0.15); color: var(--warning); }
+  .pill-neutral { background: var(--surface2); color: var(--text2); }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--text2); }
+  .empty-state p { margin-bottom: 6px; }
+  .empty-state code { font-size: 12px; background: var(--surface2); padding: 2px 6px; border-radius: 4px; color: var(--accent); }
+
+  @media (max-width: 900px) {
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>RL Portfolio Training Monitor</h1>
+    <nav class="dash-nav" aria-label="Dashboard pages">
+      <a href="/">Detail</a>
+      <a href="/leaderboard.html">Live Race</a>
+      <a href="/compare_legacy.html">RL vs ML</a>
+      <a href="/btc.html">BTC Board</a>
+    </nav>
+    <label class="run-label">Run
+      <select id="run-select" title="Which train_log.jsonl to display" aria-label="Select run"></select>
+    </label>
+  </div>
+  <div class="header-right">
+    <div id="gpu-widget" title="GPU stats from nvidia-smi">GPU: …</div>
+    <span id="status-badge" class="badge-idle">Idle</span>
+    <span id="last-update">–</span>
+  </div>
+</header>
+
+<main>
+  <div id="api-error" class="api-error"></div>
+  <div id="parallel-banner" class="parallel-banner"></div>
+  <div class="progress-section" id="progress-section" style="display:none">
+    <div class="progress-header">
+      <span class="progress-label" id="prog-label">Training...</span>
+      <span class="progress-pct" id="prog-pct">0%</span>
+    </div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-fill" style="width:0%"></div></div>
+    <div class="progress-meta">
+      <div class="meta-item">Steps: <span id="prog-steps">–</span></div>
+      <div class="meta-item">Elapsed: <span id="prog-elapsed">–</span></div>
+      <div class="meta-item">ETA: <span id="prog-eta">–</span></div>
+      <div class="meta-item">Evals: <span id="prog-evals">–</span></div>
+    </div>
+  </div>
+
+  <div class="view-row">
+    <div class="segment" id="stat-mode-seg" role="group" aria-label="Which eval metrics to show in cards">
+      <button type="button" data-mode="oos" class="active">OOS (test)</button>
+      <button type="button" data-mode="is">IS (train)</button>
+    </div>
+    <span class="hint" id="stat-mode-hint">Cards use mean from 5-episode eval; σ is cross-episode std.</span>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-label">Calmar Ratio <span id="stat-calmar-region"></span></div>
+      <div class="stat-value col-neutral" id="stat-calmar">–</div>
+      <div class="stat-sub" id="stat-calmar-sigma"></div>
+      <div class="stat-sub">Target: &gt; 1.40 &nbsp;|&nbsp; Baseline: 1.2829</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">CAGR <span id="stat-cagr-region"></span></div>
+      <div class="stat-value col-neutral" id="stat-cagr">–</div>
+      <div class="stat-sub" id="stat-cagr-sigma"></div>
+      <div class="stat-sub">Target: &gt; 18% &nbsp;|&nbsp; Baseline: 13.8%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Max Drawdown <span id="stat-dd-region"></span></div>
+      <div class="stat-value col-neutral" id="stat-dd">–</div>
+      <div class="stat-sub" id="stat-dd-sigma"></div>
+      <div class="stat-sub">Limit: &gt; −15% &nbsp;|&nbsp; Baseline: −10.7%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Best Calmar (run, OOS)</div>
+      <div class="stat-value col-neutral" id="stat-best">–</div>
+      <div class="stat-sub" id="beat-label">&nbsp;</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Calmar — OOS mean ± σ / IS mean</div>
+      <div class="chart-sub">Solid = test eval mean; dashed envelope = ±1σ across episodes; orange = train eval mean.</div>
+      <div class="chart-wrap"><canvas id="chart-calmar"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">CAGR — OOS mean ± σ</div>
+      <div class="chart-sub">Max DD line uses OOS mean only.</div>
+      <div class="chart-wrap"><canvas id="chart-cagr-dd"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Mean episode reward ± σ</div>
+      <div class="chart-wrap"><canvas id="chart-reward"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">vs T00006 baseline (Calmar gap %)</div>
+      <div class="chart-wrap"><canvas id="chart-gap"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid-full">
+    <div class="chart-card">
+      <div class="chart-title">Mean portfolio weights (latest OOS eval)</div>
+      <div class="chart-sub" id="weights-sub">Waiting for eval with weight logging…</div>
+      <div class="chart-wrap chart-wrap-tall"><canvas id="chart-weights"></canvas></div>
+    </div>
+  </div>
+
+  <div class="compare-section">
+    <div class="compare-title">Performance vs T00006 — In-sample vs out-of-sample</div>
+    <div id="no-data" class="empty-state">
+      <p>No training data yet.</p>
+      <p>Start training with <code>python scripts/train.py</code> then refresh.</p>
+    </div>
+    <table id="compare-table" style="display:none">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>T00006</th>
+          <th>Target</th>
+          <th>Train (IS)</th>
+          <th>Test (OOS)</th>
+          <th>Status (OOS)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Calmar</td>
+          <td>1.2829</td>
+          <td>&gt; 1.40</td>
+          <td id="cmp-calmar-tr">–</td>
+          <td id="cmp-calmar-te">–</td>
+          <td id="cmp-calmar-pill">–</td>
+        </tr>
+        <tr>
+          <td>CAGR</td>
+          <td>13.8%</td>
+          <td>&gt; 18%</td>
+          <td id="cmp-cagr-tr">–</td>
+          <td id="cmp-cagr-te">–</td>
+          <td id="cmp-cagr-pill">–</td>
+        </tr>
+        <tr>
+          <td>Max DD</td>
+          <td>−10.7%</td>
+          <td>&gt; −15%</td>
+          <td id="cmp-dd-tr">–</td>
+          <td id="cmp-dd-te">–</td>
+          <td id="cmp-dd-pill">–</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+const COLORS = {
+  accent:  '#4f8ef7',
+  accent2: 'rgba(79,142,247,0.35)',
+  success: '#34c77b',
+  danger:  '#f05454',
+  warning: '#f5a623',
+  neutral: '#8b90a8',
+  baseline:'#f5a623',
+};
+
+Chart.defaults.color = '#8b90a8';
+Chart.defaults.borderColor = '#2e3347';
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+Chart.defaults.font.size = 11;
+
+function makeLineChart(canvasId, datasets, yLabel = '', valueSuffix = '') {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 300 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: datasets.length > 1, labels: { boxWidth: 10, padding: 10, font: { size: 10 } } },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const v = ctx.parsed.y;
+              if (v === null || Number.isNaN(v)) return ` ${ctx.dataset.label}: —`;
+              return ` ${ctx.dataset.label}: ${v.toFixed(3)}${valueSuffix}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: '#1e2130' }, ticks: { maxTicksLimit: 8 } },
+        y: {
+          grid: { color: '#1e2130' },
+          title: { display: !!yLabel, text: yLabel, font: { size: 10 } },
+          ticks: { callback: v => v.toFixed(2) + valueSuffix }
+        }
+      }
+    }
+  });
+}
+
+const calmarChart = makeLineChart('chart-calmar', [
+  { label: 'OOS −1σ', data: [], borderColor: 'transparent', pointRadius: 0, borderWidth: 0, fill: false, tension: 0.2 },
+  { label: 'OOS +1σ', data: [], borderColor: 'transparent', pointRadius: 0, borderWidth: 0, fill: '-1', backgroundColor: 'rgba(79,142,247,0.14)', tension: 0.2 },
+  { label: 'OOS mean', data: [], borderColor: COLORS.accent, backgroundColor: 'rgba(79,142,247,0.06)', fill: false, tension: 0.25, pointRadius: 2, borderWidth: 2 },
+  { label: 'IS mean', data: [], borderColor: COLORS.warning, borderDash: [6, 4], fill: false, tension: 0.25, pointRadius: 0, borderWidth: 1.5, spanGaps: true },
+  { label: 'Baseline', data: [], borderColor: COLORS.baseline, borderDash: [5, 3], pointRadius: 0, tension: 0, borderWidth: 1 },
+  { label: 'Target', data: [], borderColor: COLORS.success, borderDash: [3, 3], pointRadius: 0, tension: 0, borderWidth: 1 },
+]);
+
+const cagrDdChart = makeLineChart('chart-cagr-dd', [
+  { label: 'CAGR −1σ', data: [], borderColor: 'transparent', pointRadius: 0, borderWidth: 0, fill: false, tension: 0.2 },
+  { label: 'CAGR +1σ', data: [], borderColor: 'transparent', pointRadius: 0, borderWidth: 0, fill: '-1', backgroundColor: 'rgba(52,199,123,0.10)', tension: 0.2 },
+  { label: 'CAGR mean', data: [], borderColor: COLORS.success, fill: false, tension: 0.25, pointRadius: 2, borderWidth: 2 },
+  { label: 'Max DD %', data: [], borderColor: COLORS.danger, fill: false, tension: 0.25, pointRadius: 2 },
+], '', '%');
+
+const rewardChart = makeLineChart('chart-reward', [
+  { label: 'μ − σ', data: [], borderColor: 'transparent', pointRadius: 0, borderWidth: 0, fill: false, tension: 0.2 },
+  { label: 'μ + σ', data: [], borderColor: 'transparent', pointRadius: 0, borderWidth: 0, fill: '-1', backgroundColor: 'rgba(139,144,168,0.10)', tension: 0.2 },
+  { label: 'Mean reward', data: [], borderColor: COLORS.neutral, fill: false, tension: 0.25, pointRadius: 2, borderWidth: 2 },
+]);
+
+const gapChart = makeLineChart('chart-gap', [
+  { label: 'Calmar gap vs T00006', data: [], borderColor: COLORS.accent, backgroundColor: 'rgba(79,142,247,0.08)', fill: true, tension: 0.25, pointRadius: 2 },
+], '', '%');
+
+let weightsChart = null;
+
+function ensureWeightsChart() {
+  if (weightsChart) return;
+  const ctx = document.getElementById('chart-weights').getContext('2d');
+  weightsChart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: [], datasets: [{
+      label: 'Weight',
+      data: [],
+      backgroundColor: [],
+      borderWidth: 0,
+    }]},
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: c => ` ${(c.parsed.x * 100).toFixed(2)}%`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#1e2130' },
+          ticks: { callback: v => (v * 100).toFixed(0) + '%', maxTicksLimit: 6 },
+          min: 0,
+          suggestedMax: 0.5,
+        },
+        y: { grid: { display: false }, ticks: { font: { size: 9 } } },
+      }
+    }
+  });
+}
+
+const BASELINE = { calmar: 1.2829, cagr: 0.138, max_dd: -0.107 };
+const TARGET   = { calmar: 1.40,   cagr: 0.18,  max_dd: -0.15 };
+
+let statMode = 'oos';
+
+function pickOOS(r) {
+  if (r.eval_test) return r.eval_test;
+  return r;
+}
+function pickIS(r) {
+  return r.eval_train || null;
+}
+
+document.getElementById('stat-mode-seg').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-mode]');
+  if (!btn) return;
+  statMode = btn.getAttribute('data-mode');
+  document.querySelectorAll('#stat-mode-seg button').forEach(b => b.classList.toggle('active', b === btn));
+  if (window.__lastStatus) render(window.__lastStatus);
+});
+
+function fmtSec(s) {
+  if (s === null || s === undefined) return '–';
+  s = Math.round(s);
+  if (s < 60)  return `${s}s`;
+  if (s < 3600) return `${Math.floor(s/60)}m ${s%60}s`;
+  return `${Math.floor(s/3600)}h ${Math.floor((s%3600)/60)}m`;
+}
+
+function colorForCalmar(v) {
+  if (v >= TARGET.calmar)   return 'col-success';
+  if (v >= BASELINE.calmar) return 'col-accent';
+  if (v >= 0)               return 'col-warning';
+  return 'col-danger';
+}
+function colorForCagr(v) {
+  if (v >= TARGET.cagr)   return 'col-success';
+  if (v >= BASELINE.cagr) return 'col-accent';
+  return 'col-warning';
+}
+function colorForDd(v) {
+  if (v >= TARGET.max_dd)   return 'col-success';
+  if (v >= BASELINE.max_dd) return 'col-warning';
+  return 'col-danger';
+}
+
+function pillHtml(beats, atTarget) {
+  const cls = atTarget ? 'pill-success' : beats ? 'pill-warning' : 'pill-neutral';
+  const label = atTarget ? 'Target met' : beats ? 'Beats baseline' : 'Below baseline';
+  return `<span class="pill ${cls}">${label}</span>`;
+}
+
+function heatColors(weights) {
+  const m = Math.max(...weights, 1e-9);
+  return weights.map(w => {
+    const t = Math.min(1, w / m);
+    const a = 0.25 + 0.65 * t;
+    return `rgba(79,142,247,${a.toFixed(3)})`;
+  });
+}
+
+function render(status) {
+  window.__lastStatus = status;
+  const errEl = document.getElementById('api-error');
+  if (status.error) {
+    errEl.style.display = 'block';
+    errEl.textContent = status.hint || status.error || 'No log data.';
+  } else {
+    errEl.style.display = 'none';
+    errEl.textContent = '';
+  }
+
+  const pb = document.getElementById('parallel-banner');
+  const evals = status.eval_records || [];
+  const latest = status.latest || {};
+  const active = status.training_active;
+
+  const pe = latest.parallel_envs || 1;
+  if (pb) {
+    if (pe > 1) {
+      pb.style.display = 'block';
+      pb.textContent =
+        `VectorEnv: ${pe} parallel rollout streams bound to one central policy — charts show aggregate eval; per-worker lines need extra instrumentation.`;
+    } else {
+      pb.style.display = 'none';
+      pb.textContent = '';
+    }
+  }
+
+  const badge = document.getElementById('status-badge');
+  if (active) {
+    badge.textContent = 'Training';
+    badge.className = 'badge-active';
+  } else if (evals.length > 0) {
+    badge.textContent = 'Done';
+    badge.className = 'badge-done';
+  } else {
+    badge.textContent = 'Idle';
+    badge.className = 'badge-idle';
+  }
+
+  document.getElementById('last-update').textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+  const logNote = status.log_file ? ` · ${status.log_file}` : '';
+  if (status.run_id && document.getElementById('prog-label')) {
+    document.getElementById('prog-label').dataset.runId = status.run_id;
+  }
+
+  const progSection = document.getElementById('progress-section');
+  if (evals.length > 0 || active) {
+    progSection.style.display = '';
+    const pct = latest.pct_complete ?? 0;
+    document.getElementById('prog-pct').textContent = pct.toFixed(1) + '%';
+    document.getElementById('prog-fill').style.width = pct + '%';
+    document.getElementById('prog-label').textContent = (active ? 'Training…' : 'Complete') + (status.run_id ? ` · ${status.run_id}` : '') + logNote;
+    document.getElementById('prog-steps').textContent = latest.step ? latest.step.toLocaleString() + ' / ' + (latest.total_steps||'?').toLocaleString() : '–';
+    document.getElementById('prog-elapsed').textContent = fmtSec(latest.elapsed_sec);
+    document.getElementById('prog-eta').textContent = active ? fmtSec(latest.eta_sec) : '–';
+    document.getElementById('prog-evals').textContent = String(evals.length);
+  }
+
+  const regionTag = statMode === 'oos' ? '(OOS)' : '(IS)';
+  document.getElementById('stat-calmar-region').textContent = regionTag;
+  document.getElementById('stat-cagr-region').textContent = regionTag;
+  document.getElementById('stat-dd-region').textContent = regionTag;
+
+  const block = statMode === 'oos' ? pickOOS(latest) : pickIS(latest);
+  const hasBlock = block && (statMode === 'oos' || statMode === 'is');
+
+  if (!evals.length) return;
+
+  const calmar = hasBlock ? block.mean_calmar : null;
+  const cagr   = hasBlock ? block.mean_cagr : null;
+  const dd     = hasBlock ? block.mean_maxdd : null;
+  const sigC   = hasBlock ? (block.std_calmar ?? null) : null;
+  const sigCg  = hasBlock ? (block.std_cagr ?? null) : null;
+  const sigDd  = hasBlock ? (block.std_maxdd ?? null) : null;
+
+  const statCalmar = document.getElementById('stat-calmar');
+  const statCagr = document.getElementById('stat-cagr');
+  const statDd = document.getElementById('stat-dd');
+
+  if (statMode === 'is' && !pickIS(latest)) {
+    statCalmar.textContent = '–';
+    statCalmar.className = 'stat-value col-neutral';
+    document.getElementById('stat-calmar-sigma').textContent = 'No IS eval in log (retrain with latest train.py).';
+    statCagr.textContent = '–';
+    statCagr.className = 'stat-value col-neutral';
+    document.getElementById('stat-cagr-sigma').textContent = '';
+    statDd.textContent = '–';
+    statDd.className = 'stat-value col-neutral';
+    document.getElementById('stat-dd-sigma').textContent = '';
+  } else if (hasBlock) {
+    if (calmar !== null && calmar !== undefined) {
+      statCalmar.textContent = calmar.toFixed(4);
+      statCalmar.className = 'stat-value ' + colorForCalmar(calmar);
+      document.getElementById('stat-calmar-sigma').textContent = sigC != null ? `σ = ${sigC.toFixed(4)}` : '';
+    }
+    if (cagr !== null && cagr !== undefined) {
+      statCagr.textContent = (cagr * 100).toFixed(2) + '%';
+      statCagr.className = 'stat-value ' + colorForCagr(cagr);
+      document.getElementById('stat-cagr-sigma').textContent = sigCg != null ? `σ = ${(sigCg * 100).toFixed(2)}%` : '';
+    }
+    if (dd !== null && dd !== undefined) {
+      statDd.textContent = (dd * 100).toFixed(2) + '%';
+      statDd.className = 'stat-value ' + colorForDd(dd);
+      document.getElementById('stat-dd-sigma').textContent = sigDd != null ? `σ = ${(sigDd * 100).toFixed(2)}%` : '';
+    }
+  }
+
+  const best = latest.best_calmar ?? null;
+  const statBest = document.getElementById('stat-best');
+  if (best !== null) {
+    statBest.textContent = best.toFixed(4);
+    statBest.className = 'stat-value ' + colorForCalmar(best);
+    const beatLabel = document.getElementById('beat-label');
+    if (best > TARGET.calmar) beatLabel.innerHTML = '<span class="col-success">Beat target (OOS)</span>';
+    else if (best > BASELINE.calmar) beatLabel.innerHTML = '<span class="col-accent">Beat baseline</span>';
+    else beatLabel.innerHTML = '&nbsp;';
+  }
+
+  const labels = evals.map(r => (r.step / 1000).toFixed(0) + 'k');
+
+  const oos_hi = evals.map(r => {
+    const o = pickOOS(r);
+    return (o.mean_calmar ?? 0) + (o.std_calmar ?? 0);
+  });
+  const oos_lo = evals.map(r => {
+    const o = pickOOS(r);
+    return Math.max(-1, (o.mean_calmar ?? 0) - (o.std_calmar ?? 0));
+  });
+  const oos_mean = evals.map(r => pickOOS(r).mean_calmar);
+  const is_mean = evals.map(r => {
+    const tr = pickIS(r);
+    return tr ? tr.mean_calmar : null;
+  });
+  const bl_line = evals.map(() => BASELINE.calmar);
+  const tg_line = evals.map(() => TARGET.calmar);
+
+  calmarChart.data.labels = labels;
+  calmarChart.data.datasets[0].data = oos_lo;
+  calmarChart.data.datasets[1].data = oos_hi;
+  calmarChart.data.datasets[2].data = oos_mean;
+  calmarChart.data.datasets[3].data = is_mean;
+  calmarChart.data.datasets[4].data = bl_line;
+  calmarChart.data.datasets[5].data = tg_line;
+  calmarChart.update('none');
+
+  const cgr = evals.map(r => pickOOS(r).mean_cagr * 100);
+  const cgr_hi = evals.map(r => {
+    const o = pickOOS(r);
+    return (o.mean_cagr ?? 0) * 100 + (o.std_cagr ?? 0) * 100;
+  });
+  const cgr_lo = evals.map(r => {
+    const o = pickOOS(r);
+    return (o.mean_cagr ?? 0) * 100 - (o.std_cagr ?? 0) * 100;
+  });
+  const ddmean = evals.map(r => (pickOOS(r).mean_maxdd ?? 0) * 100);
+
+  cagrDdChart.data.labels = labels;
+  cagrDdChart.data.datasets[0].data = cgr_lo;
+  cagrDdChart.data.datasets[1].data = cgr_hi;
+  cagrDdChart.data.datasets[2].data = cgr;
+  cagrDdChart.data.datasets[3].data = ddmean;
+  cagrDdChart.update('none');
+
+  const rewards = evals.map(r => r.mean_reward ?? 0);
+  const rw_hi = evals.map(r => (r.mean_reward ?? 0) + (r.std_reward ?? 0));
+  const rw_lo = evals.map(r => (r.mean_reward ?? 0) - (r.std_reward ?? 0));
+
+  rewardChart.data.labels = labels;
+  rewardChart.data.datasets[0].data = rw_lo;
+  rewardChart.data.datasets[1].data = rw_hi;
+  rewardChart.data.datasets[2].data = rewards;
+  rewardChart.update('none');
+
+  const gaps = evals.map(r => {
+    const m = pickOOS(r).mean_calmar;
+    return ((m - BASELINE.calmar) / Math.abs(BASELINE.calmar)) * 100;
+  });
+  gapChart.data.labels = labels;
+  gapChart.data.datasets[0].data = gaps;
+  gapChart.update('none');
+
+  const oosLatest = pickOOS(latest);
+  const isLatest = pickIS(latest);
+  ensureWeightsChart();
+  const tickers = oosLatest.tickers || [];
+  let weights = (oosLatest.mean_weights || []).map(Number);
+  if (tickers.length && weights.length === tickers.length) {
+    const pairs = tickers.map((t, i) => ({ t, w: weights[i] }));
+    pairs.sort((a, b) => b.w - a.w);
+    const cap = 40;
+    const top = pairs.slice(0, cap);
+    weightsChart.data.labels = top.map(p => (p.t.length > 12 ? p.t.slice(0, 10) + '…' : p.t));
+    const wvals = top.map(p => p.w);
+    weightsChart.data.datasets[0].data = wvals;
+    weightsChart.data.datasets[0].backgroundColor = heatColors(wvals);
+    const turnover = oosLatest.mean_step_turnover;
+    const tu = turnover != null ? `Mean step turnover: ${(turnover * 100).toFixed(3)}% (higher ⇒ more trading)` : '';
+    document.getElementById('weights-sub').textContent = `Top ${top.length} names by weight. ${tu}`;
+    weightsChart.update('none');
+  } else {
+    document.getElementById('weights-sub').textContent = 'Weights unavailable until env logs weights (restart training with updated env).';
+  }
+
+  document.getElementById('no-data').style.display = 'none';
+  document.getElementById('compare-table').style.display = '';
+
+  function fmtCmpTrIS() {
+    if (!isLatest) return '–';
+    return isLatest.mean_calmar != null ? isLatest.mean_calmar.toFixed(4) + (isLatest.std_calmar != null ? ` ±${isLatest.std_calmar.toFixed(3)}` : '') : '–';
+  }
+  function fmtCmpTeOOS() {
+    return oosLatest.mean_calmar != null ? oosLatest.mean_calmar.toFixed(4) + (oosLatest.std_calmar != null ? ` ±${oosLatest.std_calmar.toFixed(3)}` : '') : '–';
+  }
+
+  document.getElementById('cmp-calmar-tr').textContent = isLatest ? fmtCmpTrIS() : '–';
+  document.getElementById('cmp-calmar-te').textContent = fmtCmpTeOOS();
+
+  document.getElementById('cmp-cagr-tr').textContent = isLatest && isLatest.mean_cagr != null
+    ? (isLatest.mean_cagr * 100).toFixed(2) + '%' + (isLatest.std_cagr != null ? ` ±${(isLatest.std_cagr*100).toFixed(2)}` : '') : '–';
+  document.getElementById('cmp-cagr-te').textContent = oosLatest.mean_cagr != null
+    ? (oosLatest.mean_cagr * 100).toFixed(2) + '%' + (oosLatest.std_cagr != null ? ` ±${(oosLatest.std_cagr*100).toFixed(2)}` : '') : '–';
+
+  document.getElementById('cmp-dd-tr').textContent = isLatest && isLatest.mean_maxdd != null
+    ? (isLatest.mean_maxdd * 100).toFixed(2) + '%' : '–';
+  document.getElementById('cmp-dd-te').textContent = oosLatest.mean_maxdd != null
+    ? (oosLatest.mean_maxdd * 100).toFixed(2) + '%' : '–';
+
+  const teCal = oosLatest.mean_calmar;
+  const pillC = document.getElementById('cmp-calmar-pill');
+  if (teCal == null) pillC.innerHTML = '<span class="pill pill-neutral">–</span>';
+  else pillC.innerHTML = pillHtml(teCal > BASELINE.calmar, teCal >= TARGET.calmar);
+
+  const teCagr = oosLatest.mean_cagr;
+  const pillG = document.getElementById('cmp-cagr-pill');
+  if (teCagr == null) pillG.innerHTML = '<span class="pill pill-neutral">–</span>';
+  else pillG.innerHTML = pillHtml(teCagr > BASELINE.cagr, teCagr >= TARGET.cagr);
+
+  const teDd = oosLatest.mean_maxdd;
+  const pillD = document.getElementById('cmp-dd-pill');
+  if (teDd == null) pillD.innerHTML = '<span class="pill pill-neutral">–</span>';
+  else pillD.innerHTML = pillHtml(teDd > BASELINE.max_dd, teDd >= TARGET.max_dd);
+}
+
+async function pollGpu() {
+  const el = document.getElementById('gpu-widget');
+  try {
+    const res = await fetch('/api/gpu');
+    if (!res.ok) throw new Error('bad');
+    const g = await res.json();
+    if (!g.available) {
+      el.textContent = 'GPU: n/a';
+      el.className = '';
+      el.title = g.reason || '';
+      return;
+    }
+    const hot = g.temp_c >= 83;
+    el.className = hot ? 'warn' : '';
+    el.innerHTML = `GPU <strong>${g.temp_c.toFixed(0)}°C</strong> · VRAM <strong>${g.memory_used_mb.toFixed(0)}</strong> / ${g.memory_total_mb.toFixed(0)} MB · ${g.utilization_pct.toFixed(0)}%`;
+    el.title = 'nvidia-smi';
+  } catch {
+    el.textContent = 'GPU: …';
+  }
+}
+
+function getRunQuery() {
+  const p = new URLSearchParams(location.search).get('run');
+  if (!p || p === 'latest') return 'latest';
+  return p;
+}
+
+function statusUrl() {
+  return '/api/status?run=' + encodeURIComponent(getRunQuery());
+}
+
+async function populateRunSelect() {
+  const sel = document.getElementById('run-select');
+  if (!sel) return;
+  let cur = getRunQuery();
+  try {
+    const res = await fetch('/api/runs');
+    if (!res.ok) return;
+    const data = await res.json();
+    const runs = data.runs || [];
+    sel.innerHTML = '';
+    const opt0 = document.createElement('option');
+    opt0.value = 'latest';
+    opt0.textContent = 'Latest (by log mtime)';
+    sel.appendChild(opt0);
+    for (const r of runs) {
+      const id = r.run_id;
+      const opt = document.createElement('option');
+      opt.value = id === '_legacy' ? 'legacy' : id;
+      opt.textContent = id === '_legacy' ? 'legacy (train_log.jsonl)' : id;
+      sel.appendChild(opt);
+    }
+    const want = cur === 'latest' ? 'latest' : (cur === 'legacy' ? 'legacy' : cur);
+    if ([...sel.options].some(o => o.value === want)) sel.value = want;
+    else sel.value = 'latest';
+  } catch { /* ignore */ }
+
+  sel.onchange = () => {
+    const v = sel.value;
+    const url = new URL(location.href);
+    if (v === 'latest') url.searchParams.delete('run');
+    else url.searchParams.set('run', v);
+    history.replaceState({}, '', url.pathname + url.search);
+    poll();
+  };
+}
+
+async function poll() {
+  try {
+    const res = await fetch(statusUrl());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const status = await res.json();
+    render(status);
+  } catch {
+    document.getElementById('last-update').textContent = 'Connection error — retrying…';
+  }
+}
+
+populateRunSelect();
+poll();
+pollGpu();
+setInterval(poll, 5000);
+setInterval(pollGpu, 5000);
+</script>
+</body>
+</html>

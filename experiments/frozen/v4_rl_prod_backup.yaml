@@ -1,0 +1,37 @@
+# Frozen RL + N-Body production candidate
+# Locked: 2026-04-28
+# Calmar: 8.3858  CAGR: 30.9%  MaxDD: -20.2%
+# Run: python scripts/evaluate.py --model D:\stock-rl-research\experiments\checkpoints\race_aggressive_s22_200k\final.zip
+
+meta:
+  source_type: rl_nbody
+  source_run_id: eval_20260428T173807Z
+  source_model_path: D:\stock-rl-research\experiments\checkpoints\race_aggressive_s22_200k\final.zip
+  locked_date: '2026-04-28'
+  label: race_aggressive_s22_200k_prod_backup
+algorithm: sac
+tickers: []
+n_assets: 0
+performance:
+  wf_calmar: 8.3858
+  wf_cagr: 0.3093
+  wf_maxdd: -0.2023
+  wf_win_rate: 0.5665
+  n_folds: 13
+  dd_gate_pass_rate: 0.923
+baseline_t00006:
+  cagr: 0.1376
+  max_drawdown: -0.1072
+  calmar: 1.2829
+  win_rate: 0.473
+  sharpe: 1.1039
+beats_baseline: true
+inference:
+  features_path: data/features/ml_features.parquet
+  episode_length: 252
+  lambda_dd: 2.0
+  max_drawdown_hard: -0.25
+  transaction_cost: 0.0005
+model:
+  path: D:\stock-rl-research\experiments\checkpoints\race_aggressive_s22_200k\final.zip
+  framework: stable-baselines3

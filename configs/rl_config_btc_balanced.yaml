@@ -1,0 +1,32 @@
+# BTC-only RL config: BALANCED profile
+algorithm: sac
+total_timesteps: 200_000
+
+eval_freq: 25_000
+eval_n_episodes: 1
+eval_episodes_per_tick: 1
+eval_include_train_region: false
+
+checkpoint_dir: experiments/checkpoints_btc/
+tensorboard_log: experiments/tensorboard/
+seed: 111
+
+n_envs: 1
+vec_env: dummy
+
+sac:
+  learning_rate: 5.0e-4
+  buffer_size: 80_000
+  learning_starts: 1_000
+  batch_size: 256
+  tau: 0.01
+  gamma: 0.99
+  train_freq: 1
+  gradient_steps: 2
+  ent_coef: auto
+  target_entropy: auto
+  use_sde: false
+  device: auto
+  policy_kwargs:
+    net_arch: [256, 256]
+    activation_fn: relu

@@ -1,0 +1,89 @@
+# ── RL Training Configuration ─────────────────────────────────────────────────
+
+# Which algorithm to use: "ppo" or "sac"
+# PPO: easier to tune, good for episodic tasks
+# SAC: better sample efficiency, works well with continuous actions
+algorithm: sac
+
+# Total training timesteps
+total_timesteps: 1_000_000
+
+# How often to save checkpoints + OOS eval (fewer evals = more GPU time for learning)
+eval_freq: 25_000
+
+# Faster graphs / HP search: fewer eval episodes; skip IS eval (OOS-only each tick).
+eval_n_episodes: 3
+eval_include_train_region: false
+
+# Directories
+checkpoint_dir: experiments/checkpoints/
+tensorboard_log: experiments/tensorboard/
+
+# Random seed (set for reproducibility; null = random)
+seed: 42
+
+# ── PPO hyperparameters ───────────────────────────────────────────────────────
+ppo:
+  learning_rate: 3.0e-4
+  n_steps: 2048
+  batch_size: 256
+  n_epochs: 10
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.01
+  vf_coef: 0.5
+  max_grad_norm: 0.5
+  device: auto
+  policy_kwargs:
+    net_arch: [256, 256, 128]
+    activation_fn: tanh
+
+# ── SAC hyperparameters ───────────────────────────────────────────────────────
+# GPU: fat batch (below; can try 2048), wider net_arch, gradient_steps — watch loss if you push past 2–4.
+# Replay buffer stays mostly CPU RAM.
+sac:
+  learning_rate: 3.0e-4
+  buffer_size: 200_000
+  learning_starts: 1_000
+  batch_size: 1024
+  tau: 0.005
+  gamma: 0.99
+  train_freq: 1
+  gradient_steps: 2
+  ent_coef: auto
+  target_entropy: auto
+  use_sde: false
+  device: auto
+  policy_kwargs:
+    net_arch: [512, 512, 256]
+    activation_fn: relu
+
+# ── Optuna hyperparameter search ──────────────────────────────────────────────
+optuna:
+  n_trials: 30
+  n_eval_episodes: 5
+  eval_timesteps: 200_000       # timesteps per Optuna trial (shorter for speed)
+  study_name: rl_nbody_portfolio
+  storage: sqlite:///experiments/optuna_rl.db
+  direction: maximize            # maximise mean episode Calmar
+  # Search space definition (used in scripts/train.py --optuna)
+  search_space:
+    learning_rate:
+      type: float
+      low: 1.0e-5
+      high: 1.0e-3
+      log: true
+    batch_size:
+      type: categorical
+      choices: [128, 256, 512]
+    lambda_dd:
+      type: float
+      low: 0.5
+      high: 5.0
+    episode_length:
+      type: categorical
+      choices: [126, 252, 378]   # 6m, 1y, 18m
+    net_arch_size:
+      type: categorical
+      choices: [128, 256, 512]   # hidden units per layer (2 layers)

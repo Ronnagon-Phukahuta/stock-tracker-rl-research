@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RL vs ML Legacy Compare</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --border: #2e3347;
+    --text: #e2e4f0; --text2: #8b90a8; --accent: #4f8ef7; --ok: #34c77b; --warn: #f5a623;
+  }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.45; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  h1 { font-size: 15px; font-weight: 600; }
+  .dash-nav { display: flex; gap: 12px; }
+  .dash-nav a { color: var(--accent); text-decoration: none; font-size: 13px; font-weight: 500; }
+  .dash-nav a:hover { text-decoration: underline; }
+  .header-right { display: flex; align-items: center; gap: 12px; color: var(--text2); font-size: 12px; }
+  main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+  .toolbar label { display: flex; align-items: center; gap: 8px; color: var(--text2); font-size: 12px; }
+  select {
+    padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); font-size: 12px;
+  }
+  .hint { color: var(--text2); font-size: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .card .k { color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .card .v { margin-top: 5px; font-size: 20px; font-weight: 700; }
+  .champ-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  .champ-table th, .champ-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  .champ-table th { color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .delta-pos { color: var(--ok); font-weight: 700; }
+  .delta-neg { color: #ff9aa2; font-weight: 700; }
+  .chart-card, .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+  .chart-wrap { height: 320px; position: relative; }
+  .chart-wrap-sm { height: 280px; position: relative; }
+  .title { color: var(--text2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; min-width: 780px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 600; }
+  .tag-rl { color: var(--ok); background: rgba(52,199,123,0.14); }
+  .tag-ml { color: var(--warn); background: rgba(245,166,35,0.14); }
+  .tag-bad { color: #ffb3b3; background: rgba(240,84,84,0.2); }
+  tr.under-ref { background: rgba(240,84,84,0.08); }
+  @media (max-width: 960px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <h1>Cross Project Compare — RL vs ML</h1>
+    <nav class="dash-nav">
+      <a href="/">Detail</a>
+      <a href="/leaderboard.html">Live Race</a>
+      <a href="/compare_legacy.html">RL vs ML</a>
+      <a href="/btc.html">BTC Board</a>
+    </nav>
+  </div>
+  <div class="header-right">
+    <span id="last-update">–</span>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+      <label>Top per source
+        <select id="limit-select" aria-label="Top per source">
+          <option value="10">10</option>
+          <option value="20" selected>20</option>
+          <option value="30">30</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+          <option value="200">200</option>
+        </select>
+      </label>
+      <label>ID filter
+        <input id="id-filter" type="text" placeholder="e.g. V88" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:12px;">
+      </label>
+      <label>RL metric
+        <select id="rl-metric-select" aria-label="RL metric">
+          <option value="best" selected>Best Calmar</option>
+          <option value="latest">Latest Calmar</option>
+        </select>
+      </label>
+      <label>ML IDs
+        <select id="ml-family-select" aria-label="ML id family">
+          <option value="v" selected>V only</option>
+          <option value="all">V + T</option>
+          <option value="t">T only</option>
+        </select>
+      </label>
+      <label>Chart mode
+        <select id="chart-mode-select" aria-label="Chart mode">
+          <option value="rank" selected>Ranked (not paired)</option>
+          <option value="paired">Paired by same ID</option>
+        </select>
+      </label>
+      <label>Benchmark line
+        <select id="benchmark-select" aria-label="Benchmark line">
+          <option value="v76" selected>V76 (1.75)</option>
+          <option value="t00006">T00006 (1.28)</option>
+          <option value="both">Both lines</option>
+        </select>
+      </label>
+    </div>
+    <div class="hint" id="hint">Loading…</div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="k" id="best-rl-label">Best RL Calmar</div><div class="v" id="best-rl">–</div></div>
+    <div class="card"><div class="k">Best ML Calmar</div><div class="v" id="best-ml">–</div></div>
+    <div class="card"><div class="k">Current RL Nodes</div><div class="v" id="n-rl">–</div></div>
+    <div class="card"><div class="k">Legacy ML Candidates</div><div class="v" id="n-ml">–</div></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="title" id="chart-title">Population vs Elite (distribution)</div>
+    <div class="hint" id="chart-note">LEGACY ML shown as jitter + box stats, N-BODY RL shown as large elite points.</div>
+    <div class="chart-wrap"><canvas id="bar-chart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="title">Risk-return scatter (x=max dd, y=cagr)</div>
+    <div class="hint">Top-left is preferable: higher CAGR with shallower drawdown. RL uses star markers, V76 crosshair shown.</div>
+    <div class="chart-wrap-sm"><canvas id="risk-chart"></canvas></div>
+  </div>
+
+  <div class="table-card">
+    <div class="title">Champion vs Champion</div>
+    <table class="champ-table">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Best RL</th>
+          <th>Best ML</th>
+          <th>Delta</th>
+        </tr>
+      </thead>
+      <tbody id="champ-body"></tbody>
+    </table>
+  </div>
+
+  <div class="table-card">
+    <div class="title">Final Verdict (Current RL Runs)</div>
+    <div class="hint" id="verdict-hint">Ranking from latest RL evaluation snapshot.</div>
+    <table class="champ-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Run</th>
+          <th>Calmar</th>
+          <th>CAGR</th>
+          <th>Max DD</th>
+          <th>Verdict</th>
+        </tr>
+      </thead>
+      <tbody id="verdict-body"></tbody>
+    </table>
+  </div>
+
+  <div class="table-card">
+    <div class="title">Reality Check Panel</div>
+    <div class="hint" id="reality-hint">Loading reality metrics…</div>
+    <table class="champ-table">
+      <thead>
+        <tr>
+          <th>Series</th>
+          <th>Calmar</th>
+          <th>CAGR</th>
+          <th>Max DD</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="reality-body"></tbody>
+    </table>
+    <div class="title" style="margin-top:12px;">Seed dispersion (available seeded runs)</div>
+    <table class="champ-table">
+      <thead><tr><th>Profile</th><th>N</th><th>Calmar mean±std</th><th>CAGR mean±std</th><th>MaxDD mean±std</th></tr></thead>
+      <tbody id="seed-disp-body"></tbody>
+    </table>
+  </div>
+
+  <div class="table-card">
+    <div class="title" id="table-title">Merged ranking (best Calmar first)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Source</th>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Calmar</th>
+          <th>CAGR</th>
+          <th>Max DD</th>
+          <th>Sharpe</th>
+          <th>As of</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+let chart = null;
+let riskChart = null;
+Chart.defaults.color = '#8b90a8';
+Chart.defaults.borderColor = '#2e3347';
+
+function fmt(v, pct = false) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '–';
+  const n = Number(v);
+  return pct ? (n * 100).toFixed(2) + '%' : n.toFixed(4);
+}
+
+function ensureChart() {
+  if (chart) return;
+  const ctx = document.getElementById('bar-chart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: [], datasets: [] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            filter(item, data) {
+              const ds = data.datasets?.[item.datasetIndex] || {};
+              return ds.showInLegend !== false;
+            }
+          }
+        }
+      },
+      scales: { y: { title: { display: true, text: 'Calmar' } } }
+    }
+  });
+}
+
+function ensureRiskChart() {
+  if (riskChart) return;
+  const ctx = document.getElementById('risk-chart').getContext('2d');
+  riskChart = new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets: [] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            filter(item, data) {
+              const ds = data.datasets?.[item.datasetIndex] || {};
+              return ds.showInLegend !== false;
+            }
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label(ctx) {
+              const p = ctx.raw || {};
+              return `${p.id || ''} | CAGR=${fmt(p.y, true)} DD=${fmt(p.x, true)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: 'Max DD (closer to 0 is better)' } },
+        y: { title: { display: true, text: 'CAGR' } }
+      }
+    }
+  });
+}
+
+function selectedRlMetric() {
+  return document.getElementById('rl-metric-select').value;
+}
+
+function selectedChartMode() {
+  return document.getElementById('chart-mode-select').value || 'rank';
+}
+
+function adaptRowsByRlMetric(rows) {
+  const metric = selectedRlMetric();
+  const filtered = rows.map((r) => {
+    if (r.source !== 'RL') return r;
+    const meta = r.meta || {};
+    const calmar = metric === 'latest' ? meta.latest_calmar : r.calmar;
+    return { ...r, calmar };
+  }).sort((a, b) => {
+    const av = a.calmar ?? -1e9;
+    const bv = b.calmar ?? -1e9;
+    return bv - av;
+  });
+  const q = (document.getElementById('id-filter')?.value || '').trim().toUpperCase();
+  if (!q) return filtered;
+  return filtered.filter((r) => String(r.id || '').toUpperCase().includes(q) || String(r.name || '').toUpperCase().includes(q));
+}
+
+function renderTable(rows) {
+  const tb = document.getElementById('rows');
+  tb.innerHTML = '';
+  const bm = rawPayload?.benchmarks || {};
+  const ref = bm.reference_calmar ?? null;
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    const tag = r.source === 'RL' ? 'tag-rl' : 'tag-ml';
+    const under = r.source === 'RL' && ref != null && (r.calmar ?? -1e9) < ref;
+    if (under) tr.className = 'under-ref';
+    const alertTag = under ? `<span class="tag tag-bad">Below ${bm.reference_label || 'ML ref'}</span>` : '';
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td><span class="tag ${tag}">${r.source}</span> ${alertTag}</td>
+      <td class="mono">${String(r.id || '')}</td>
+      <td>${String(r.name || '')}</td>
+      <td>${fmt(r.calmar)}</td>
+      <td>${fmt(r.cagr, true)}</td>
+      <td>${fmt(r.max_dd, true)}</td>
+      <td>${fmt(r.sharpe)}</td>
+      <td class="mono">${r.as_of ? String(r.as_of).replace('T', ' ').slice(0, 19) : '–'}</td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+function renderChart(rows) {
+  ensureChart();
+  const metric = selectedRlMetric() === 'latest' ? 'latest' : 'best';
+  const ml = rows.filter(r => r.source === 'ML').map(r => Number(r.calmar)).filter(v => Number.isFinite(v));
+  const rlRows = rows.filter(r => r.source === 'RL');
+  const rl = rlRows.map(r => Number(r.calmar)).filter(v => Number.isFinite(v));
+  if (!ml.length && !rl.length) return;
+
+  const sorted = [...ml].sort((a, b) => a - b);
+  const q = (p) => {
+    if (!sorted.length) return null;
+    const idx = (sorted.length - 1) * p;
+    const lo = Math.floor(idx), hi = Math.ceil(idx);
+    if (lo === hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+  };
+  const q1 = q(0.25), q2 = q(0.5), q3 = q(0.75);
+  const mn = sorted[0], mx = sorted[sorted.length - 1];
+
+  const jitterML = sorted.map((v, i) => ({ x: -0.08 + (i % 12) * 0.015, y: v }));
+  const eliteRL = rlRows.map((r, i) => ({ x: 1 + (i - (rlRows.length - 1) / 2) * 0.06, y: Number(r.calmar), id: r.id }));
+
+  chart.data.datasets = [
+    {
+      type: 'scatter',
+      label: 'ML population',
+      data: jitterML,
+      pointRadius: 2.2,
+      backgroundColor: 'rgba(245,166,35,0.38)',
+    },
+    {
+      type: 'scatter',
+      label: 'RL elite',
+      data: eliteRL,
+      pointRadius: 8,
+      pointStyle: 'star',
+      backgroundColor: 'rgba(52,199,123,0.95)',
+      borderColor: 'rgba(52,199,123,1)',
+    },
+    {
+      type: 'line',
+      label: 'ML IQR',
+      data: q1 != null && q3 != null ? [{ x: 0, y: q1 }, { x: 0, y: q3 }] : [],
+      borderColor: '#f5a623',
+      borderWidth: 10,
+      pointRadius: 0,
+      showLine: true,
+      showInLegend: false,
+    },
+    {
+      type: 'line',
+      label: 'ML median',
+      data: q2 != null ? [{ x: -0.14, y: q2 }, { x: 0.14, y: q2 }] : [],
+      borderColor: '#ffd27a',
+      borderWidth: 2,
+      pointRadius: 0,
+      showLine: true,
+      showInLegend: false,
+    },
+    {
+      type: 'line',
+      label: 'ML whiskers',
+      data: [{ x: 0, y: mn }, { x: 0, y: mx }],
+      borderColor: 'rgba(245,166,35,0.7)',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      showLine: true,
+      showInLegend: false,
+    },
+  ];
+  chart.options.scales.x = {
+    type: 'linear',
+    min: -0.5,
+    max: 1.5,
+    ticks: {
+      callback(v) {
+        if (Math.abs(v) < 0.01) return 'LEGACY ML';
+        if (Math.abs(v - 1) < 0.01) return 'N-BODY RL';
+        return '';
+      }
+    },
+    grid: { color: '#1e2130' }
+  };
+  chart.options.scales.y = {
+    title: { display: true, text: metric === 'latest' ? 'Latest Calmar' : 'Best Calmar' },
+    grid: { color: '#1e2130' }
+  };
+  chart.update('none');
+}
+
+function renderRiskScatter(rows) {
+  ensureRiskChart();
+  const ptsRL = rows
+    .filter(r => r.source === 'RL' && r.cagr != null && r.max_dd != null)
+    .map(r => ({ x: Number(r.max_dd), y: Number(r.cagr), id: String(r.id || '') }));
+  const ptsML = rows
+    .filter(r => r.source === 'ML' && r.cagr != null && r.max_dd != null)
+    .map(r => ({ x: Number(r.max_dd), y: Number(r.cagr), id: String(r.id || '') }));
+  const v76 = rows.find(r => r.source === 'ML' && String(r.id || '').toUpperCase() === 'V76');
+  const xRef = Number(v76?.max_dd);
+  const yRef = Number(v76?.cagr);
+  const xs = [...ptsRL, ...ptsML].map(p => p.x);
+  const ys = [...ptsRL, ...ptsML].map(p => p.y);
+  const xMin = xs.length ? Math.min(...xs) : -0.4;
+  const xMax = xs.length ? Math.max(...xs) : -0.05;
+  const yMin = ys.length ? Math.min(...ys) : 0;
+  const yMax = ys.length ? Math.max(...ys) : 0.5;
+  riskChart.data.datasets = [
+    { label: 'RL', data: ptsRL, pointRadius: 7, pointStyle: 'star', backgroundColor: 'rgba(52,199,123,0.9)' },
+    { label: 'ML (legacy)', data: ptsML, pointRadius: 2.8, backgroundColor: 'rgba(245,166,35,0.55)' },
+    ...(Number.isFinite(xRef) && Number.isFinite(yRef) ? [{
+      type: 'line',
+      label: 'V76 crosshair X',
+      data: [{ x: xRef, y: yMin }, { x: xRef, y: yMax }],
+      borderColor: '#ff6b81',
+      borderDash: [6, 4],
+      borderWidth: 1,
+      pointRadius: 0,
+      showLine: true,
+      showInLegend: false,
+    }, {
+      type: 'line',
+      label: 'V76 crosshair Y',
+      data: [{ x: xMin, y: yRef }, { x: xMax, y: yRef }],
+      borderColor: '#ff6b81',
+      borderDash: [6, 4],
+      borderWidth: 1,
+      pointRadius: 0,
+      showLine: true,
+      showInLegend: false,
+    }] : [])
+  ];
+  riskChart.update('none');
+}
+
+function deltaPct(a, b) {
+  const av = Number(a), bv = Number(b);
+  if (!Number.isFinite(av) || !Number.isFinite(bv) || Math.abs(bv) < 1e-9) return null;
+  return ((av - bv) / Math.abs(bv)) * 100;
+}
+
+function fmtDelta(d) {
+  if (d == null) return '–';
+  const sign = d >= 0 ? '+' : '';
+  const cls = d >= 0 ? 'delta-pos' : 'delta-neg';
+  return `<span class="${cls}">${sign}${d.toFixed(1)}%</span>`;
+}
+
+function bestBy(rows, source, key, maximize = true) {
+  const pool = rows.filter(r => r.source === source && r[key] != null && Number.isFinite(Number(r[key])));
+  if (!pool.length) return null;
+  return pool.sort((a, b) => maximize ? Number(b[key]) - Number(a[key]) : Number(a[key]) - Number(b[key]))[0];
+}
+
+function renderChampion(rows) {
+  const tb = document.getElementById('champ-body');
+  tb.innerHTML = '';
+  const rlCal = bestBy(rows, 'RL', 'calmar', true);
+  const mlCal = bestBy(rows, 'ML', 'calmar', true);
+  const rlSharpe = bestBy(rows, 'RL', 'sharpe', true);
+  const mlSharpe = bestBy(rows, 'ML', 'sharpe', true);
+  const rlDD = bestBy(rows, 'RL', 'max_dd', true);
+  const mlDD = bestBy(rows, 'ML', 'max_dd', true);
+
+  const rowsOut = [
+    {
+      k: 'Calmar',
+      rl: rlCal ? `${rlCal.id} (${fmt(rlCal.calmar)})` : '–',
+      ml: mlCal ? `${mlCal.id} (${fmt(mlCal.calmar)})` : '–',
+      d: rlCal && mlCal ? deltaPct(Number(rlCal.calmar), Number(mlCal.calmar)) : null,
+    },
+    {
+      k: 'Sharpe',
+      rl: rlSharpe ? `${rlSharpe.id} (${fmt(rlSharpe.sharpe)})` : '–',
+      ml: mlSharpe ? `${mlSharpe.id} (${fmt(mlSharpe.sharpe)})` : '–',
+      d: rlSharpe && mlSharpe ? deltaPct(Number(rlSharpe.sharpe), Number(mlSharpe.sharpe)) : null,
+    },
+    {
+      k: 'Max DD',
+      rl: rlDD ? `${rlDD.id} (${fmt(rlDD.max_dd, true)})` : '–',
+      ml: mlDD ? `${mlDD.id} (${fmt(mlDD.max_dd, true)})` : '–',
+      d: rlDD && mlDD ? deltaPct(Math.abs(Number(mlDD.max_dd)), Math.abs(Number(rlDD.max_dd))) : null,
+    },
+  ];
+
+  for (const r of rowsOut) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.k}</td><td>${r.rl}</td><td>${r.ml}</td><td>${fmtDelta(r.d)}</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function renderVerdict(rows) {
+  const tb = document.getElementById('verdict-body');
+  tb.innerHTML = '';
+  const rl = rows
+    .filter(r => r.source === 'RL' && r.calmar != null)
+    .sort((a, b) => Number(b.calmar) - Number(a.calmar))
+    .slice(0, 3);
+  if (!rl.length) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="6">No RL rows available</td>';
+    tb.appendChild(tr);
+    return;
+  }
+  for (let i = 0; i < rl.length; i++) {
+    const r = rl[i];
+    const cagr = Number(r.cagr ?? NaN);
+    const dd = Number(r.max_dd ?? NaN);
+    let reason = 'General-purpose candidate';
+    if (i === 0) reason = 'Primary candidate (return-first)';
+    if (Number.isFinite(dd) && dd > -0.14) reason = 'Risk-aware fallback (drawdown control)';
+    if (Number.isFinite(cagr) && cagr > 0.22 && Number.isFinite(dd) && dd > -0.18) reason = 'Best balance (high CAGR, controlled DD)';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>#${i + 1}</td>
+      <td>${String(r.id || r.name || 'RL')}</td>
+      <td>${fmt(r.calmar)}</td>
+      <td>${fmt(r.cagr, true)}</td>
+      <td>${fmt(r.max_dd, true)}</td>
+      <td>${reason}</td>
+    `;
+    tb.appendChild(tr);
+  }
+}
+
+let rawPayload = null;
+let rawReality = null;
+
+function renderFromPayload(data) {
+  rawPayload = data;
+  const rows = adaptRowsByRlMetric(data.rows || []);
+  const metric = selectedRlMetric();
+  document.getElementById('best-rl-label').textContent = metric === 'latest' ? 'Top RL Latest Calmar' : 'Best RL Calmar';
+  const bestRl = rows.filter((r) => r.source === 'RL').reduce((m, r) => Math.max(m, r.calmar ?? -1e9), -1e9);
+  document.getElementById('best-rl').textContent = bestRl <= -1e8 ? '–' : fmt(bestRl);
+  document.getElementById('best-ml').textContent = fmt(data.best?.ml_calmar);
+  document.getElementById('n-rl').textContent = String(data.totals?.rl ?? 0);
+  document.getElementById('n-ml').textContent = String(data.totals?.ml ?? 0);
+  document.getElementById('hint').textContent =
+    data.ml_available
+      ? 'Read-only compare from RL run logs + stock-tracker legacy experiments.'
+      : 'Legacy ML file not found: ' + (data.ml_log_path || '');
+  const cov = data.coverage || {};
+  const mode = selectedChartMode();
+  if ((data.ml_id_family || 'v') === 'v' && cov.v_missing_count) {
+    const sample = (cov.v_missing_examples || []).slice(0, 5).join(', ');
+    document.getElementById('hint').textContent +=
+      ` | Missing V metrics: ${cov.v_missing_count}` + (sample ? ` (e.g. ${sample})` : '');
+  }
+  document.getElementById('chart-title').textContent =
+    mode === 'paired'
+      ? `Top ${metric} Calmar (paired by same ID)`
+      : `Ranked top ${metric} Calmar (not paired by ID)`;
+  document.getElementById('chart-note').textContent =
+    mode === 'paired'
+      ? 'X-axis is actual shared IDs that exist in both RL and ML lists.'
+      : 'Distribution view: ML population (box+jitter) vs RL elite points.';
+  document.getElementById('table-title').textContent = `Merged ranking (${metric} Calmar first)`;
+  renderTable(rows);
+  renderChart(rows);
+  renderRiskScatter(rows);
+  renderChampion(rows);
+  renderVerdict(rows);
+  document.getElementById('last-update').textContent = 'Updated ' + new Date().toLocaleTimeString();
+}
+
+function renderReality(data) {
+  rawReality = data;
+  const rb = document.getElementById('reality-body');
+  const sb = document.getElementById('seed-disp-body');
+  rb.innerHTML = '';
+  sb.innerHTML = '';
+  if (!data || !data.ok) {
+    document.getElementById('reality-hint').textContent = 'Reality panel unavailable';
+    return;
+  }
+  const champ = data.champion_rl ? {
+    ...data.champion_rl,
+    calmar: data.champion_rl.best_calmar ?? data.champion_rl.latest_calmar ?? null,
+  } : null;
+  const rows = [
+    { k: 'RL champion', v: champ, note: `turnover=${fmt(data.champion_rl?.turnover)} top_w=${fmt(data.champion_rl?.top_weight, true)}` },
+    { k: `ML best (${data.best_ml?.id || 'n/a'})`, v: data.best_ml, note: data.best_ml?.name || '' },
+    { k: 'SPY buy&hold', v: data.benchmarks?.spy || {}, note: 'same data source period' },
+    { k: 'Equal-weight (RL universe)', v: data.benchmarks?.equal_weight || {}, note: 'same period as above' },
+  ];
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.k}</td><td>${fmt(r.v?.calmar)}</td><td>${fmt(r.v?.cagr, true)}</td><td>${fmt(r.v?.max_dd, true)}</td><td>${r.note}</td>`;
+    rb.appendChild(tr);
+  }
+  const disp = data.seed_dispersion || {};
+  const keys = Object.keys(disp).sort();
+  for (const k of keys) {
+    const d = disp[k] || {};
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${k}</td><td>${d.n ?? 0}</td><td>${fmt(d.mean_calmar)} ± ${fmt(d.std_calmar)}</td><td>${fmt(d.mean_cagr, true)} ± ${fmt(d.std_cagr, true)}</td><td>${fmt(d.mean_maxdd, true)} ± ${fmt(d.std_maxdd, true)}</td>`;
+    sb.appendChild(tr);
+  }
+  const nCost = (data.cost_sensitivity || []).length;
+  document.getElementById('reality-hint').textContent = `Reality metrics ready · cost points detected: ${nCost}`;
+}
+
+async function refresh() {
+  const limit = Number(document.getElementById('limit-select').value || 20);
+  const family = document.getElementById('ml-family-select').value || 'v';
+  const res = await fetch(
+    '/api/legacy-compare?limit=' + encodeURIComponent(limit) + '&ml_id_family=' + encodeURIComponent(family)
+  );
+  if (!res.ok) throw new Error('fetch_failed');
+  const data = await res.json();
+  renderFromPayload(data);
+  try {
+    const rr = await fetch('/api/reality-check?limit=400');
+    if (rr.ok) {
+      const reality = await rr.json();
+      renderReality(reality);
+    }
+  } catch {}
+}
+
+document.getElementById('limit-select').addEventListener('change', () => refresh().catch(() => {}));
+document.getElementById('ml-family-select').addEventListener('change', () => refresh().catch(() => {}));
+document.getElementById('chart-mode-select').addEventListener('change', () => {
+  if (rawPayload) renderFromPayload(rawPayload);
+});
+document.getElementById('benchmark-select').addEventListener('change', () => {
+  if (rawPayload) renderFromPayload(rawPayload);
+});
+document.getElementById('id-filter').addEventListener('input', () => {
+  if (rawPayload) renderFromPayload(rawPayload);
+});
+document.getElementById('rl-metric-select').addEventListener('change', () => {
+  if (rawPayload) renderFromPayload(rawPayload);
+});
+refresh().catch(() => {
+  document.getElementById('hint').textContent = 'Failed to load compare payload.';
+});
+setInterval(() => refresh().catch(() => {}), 7000);
+</script>
+</body>
+</html>

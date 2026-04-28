@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC RL Live Board</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+  body { margin: 0; background: #0f1117; color: #e2e4f0; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:12px 18px; border-bottom:1px solid #2e3347; background:#1a1d27; }
+  h1 { margin:0; font-size:15px; }
+  nav a { color:#4f8ef7; text-decoration:none; margin-left:12px; font-size:13px; }
+  main { padding: 16px 18px; max-width: 1200px; margin: 0 auto; }
+  .hint { color:#8b90a8; font-size:12px; margin-bottom:12px; }
+  .card { background:#1a1d27; border:1px solid #2e3347; border-radius:8px; padding:14px; margin-bottom:14px; }
+  .title { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#8b90a8; margin-bottom:8px; }
+  .chart-wrap { height: 280px; }
+  table { width:100%; border-collapse: collapse; }
+  th, td { padding:8px; border-bottom:1px solid #2e3347; font-size:13px; text-align:left; }
+  th { font-size:11px; color:#8b90a8; text-transform:uppercase; letter-spacing:.05em; }
+  .ok { color:#34c77b; } .warn { color:#f5a623; } .bad { color:#f05454; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BTC RL Live Board</h1>
+  <nav>
+    <a href="/">Detail</a>
+    <a href="/leaderboard.html">Live Race</a>
+    <a href="/compare_legacy.html">RL vs ML</a>
+  </nav>
+</header>
+<main>
+  <div class="hint">Shows only runs with id prefix <code>btc_</code>. Auto-refresh every 5s.</div>
+  <div class="card">
+    <div class="title">BTC Runs Calmar Trajectory</div>
+    <div class="chart-wrap"><canvas id="calmarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="title">BTC Run Rankings</div>
+    <table>
+      <thead><tr><th>#</th><th>Run</th><th>Status</th><th>Best Calmar</th><th>Latest Calmar</th><th>% Done</th><th>Steps/s</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</main>
+<script>
+const c = new Chart(document.getElementById('calmarChart').getContext('2d'), {
+  type: 'line',
+  data: { datasets: [] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    parsing: false,
+    scales: {
+      x: { type: 'linear', title: { display: true, text: '% complete' } },
+      y: { title: { display: true, text: 'Calmar (OOS mean)' } },
+    },
+    plugins: { legend: { labels: { boxWidth: 10 } } }
+  }
+});
+function f(v, d=4){ return (v===null||v===undefined||Number.isNaN(v)) ? '–' : Number(v).toFixed(d); }
+function cls(v){ if(v===null||v===undefined) return ''; if(v>=1.40) return 'ok'; if(v>=1.0) return 'warn'; return 'bad';}
+async function poll(){
+  const [lb, cmp] = await Promise.all([
+    fetch('/api/leaderboard?limit=30&sort=best&run_prefix=btc_').then(r=>r.json()),
+    fetch('/api/compare?metric=mean_calmar&x_axis=pct&sort=best&limit=30&run_prefix=btc_').then(r=>r.json())
+  ]);
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  (lb.runs||[]).forEach((r,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${r.run_id}</td><td>${r.training_active?'running':'done'}</td><td class="${cls(r.best_calmar)}">${f(r.best_calmar)}</td><td class="${cls(r.latest_calmar)}">${f(r.latest_calmar)}</td><td>${f(r.pct_complete,1)}%</td><td>${f(r.steps_per_sec,2)}</td>`;
+    tbody.appendChild(tr);
+  });
+  c.data.datasets = (cmp.series||[]).map((s,idx)=>({
+    label: s.run_id,
+    data: (s.points||[]).map(p=>({x:p.x, y:p.y})),
+    borderColor: `hsl(${(idx*67)%360} 80% 60%)`,
+    pointRadius: 0,
+    tension: 0.25
+  }));
+  c.update('none');
+}
+poll(); setInterval(poll, 5000);
+</script>
+</body>
+</html>

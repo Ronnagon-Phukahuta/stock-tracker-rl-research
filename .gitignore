@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Data (synced from GCS, not committed)
+data/
+
+# Experiments (large checkpoints)
+experiments/checkpoints/
+experiments/checkpoints_btc/
+experiments/tensorboard/
+experiments/optuna_rl.db
+experiments/*.jsonl
+experiments/runs/
+experiments/cache/
+
+# JAX cache
+.jax_cache/
+
+# PyTorch
+*.pt
+*.pth
+*.zip
+
+# Keep frozen configs and README
+!experiments/frozen/*.yaml
+
+# Local backups / temp files
+backup/
+tmp_*.parquet
+_bench_tmp.yaml
+
+# OS
+.DS_Store
+Thumbs.db

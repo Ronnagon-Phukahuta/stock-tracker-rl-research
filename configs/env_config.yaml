@@ -1,0 +1,49 @@
+# ── Portfolio Environment Configuration ──────────────────────────────────────
+
+# Data source (from stock-tracker GCS mirror)
+features_path: data/features/ml_features.parquet
+
+# Universe: top names by liquidity (see stock_prices_path) among symbols with long history
+#   dollar_volume — mean(price * volume) in stock_prices (proxy for size / tradability)
+#   volume        — mean(share volume)
+#   alphabetical  — A–Z (no price file required)
+universe: full
+universe_cap: 120
+universe_rank_by: dollar_volume
+stock_prices_path: data/analytics/stock_prices.parquet
+# Require enough rows per ticker so aligned T spans train+test (otherwise OOS breaks)
+universe_min_history_days: 2800
+
+# Tighter normalisation + burn-in for shorter common panel across many tickers
+# (ep 252 + burn 125 => need T > 377 in the worst name; top-liquidity names keep long T)
+zscore_window: 126
+
+# Correlation cache limit (T * N^2 * 4 bytes)
+universe_max_corr_gb: 1.2
+allow_large_universe: true
+
+# Used when universe=explicit
+tickers: []
+
+# Episode parameters
+episode_length: 252
+calmar_window_days: 90
+
+# Risk / reward
+max_drawdown_hard: -0.25
+lambda_dd: 2.0
+step_penalty: 0.0001
+reward_scale: 10.0
+transaction_cost: 0.0005
+risk_free_rate_annual: 0.00
+sharpe_min_days: 60
+
+walk_forward:
+  enabled: true
+  train_start_date: "2015-01-02"
+  train_end_date: "2022-12-31"
+  test_start_date: "2023-01-03"
+  burn_in_days: 125
+
+# Hardware
+use_gpu: null

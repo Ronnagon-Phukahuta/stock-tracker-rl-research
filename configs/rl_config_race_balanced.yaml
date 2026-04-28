@@ -1,0 +1,34 @@
+﻿# RL Race Profile: BALANCED
+# Goal: middle ground between stability and speed.
+
+algorithm: sac
+total_timesteps: 1_000_000
+
+eval_freq: 50_000
+eval_n_episodes: 1
+eval_episodes_per_tick: 1
+eval_include_train_region: false
+
+checkpoint_dir: experiments/checkpoints/
+tensorboard_log: experiments/tensorboard/
+seed: 202
+
+n_envs: 1
+vec_env: subproc
+
+sac:
+  learning_rate: 3.0e-4
+  buffer_size: 80_000
+  learning_starts: 1_000
+  batch_size: 256
+  tau: 0.005
+  gamma: 0.99
+  train_freq: 1
+  gradient_steps: 1
+  ent_coef: auto
+  target_entropy: auto
+  use_sde: false
+  device: auto
+  policy_kwargs:
+    net_arch: [256, 256]
+    activation_fn: relu

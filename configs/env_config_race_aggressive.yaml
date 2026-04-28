@@ -1,0 +1,37 @@
+# Portfolio Environment Configuration (RACE AGGRESSIVE)
+features_path: data/features/ml_features.parquet
+
+universe: full
+universe_cap: 60
+universe_rank_by: dollar_volume
+stock_prices_path: data/analytics/stock_prices.parquet
+universe_min_history_days: 2800
+
+zscore_window: 126
+force_topk_neighbors: 16
+force_topk_recompute_every_steps: 10_000
+
+universe_max_corr_gb: 0.6
+allow_large_universe: true
+
+tickers: []
+
+episode_length: 252
+calmar_window_days: 90
+
+max_drawdown_hard: -0.25
+lambda_dd: 2.0
+step_penalty: 0.0001
+reward_scale: 10.0
+transaction_cost: 0.0005
+risk_free_rate_annual: 0.00
+sharpe_min_days: 60
+
+walk_forward:
+  enabled: true
+  train_start_date: "2015-01-02"
+  train_end_date: "2022-12-31"
+  test_start_date: "2023-01-03"
+  burn_in_days: 125
+
+use_gpu: null
