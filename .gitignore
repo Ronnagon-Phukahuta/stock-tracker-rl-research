@@ -17,6 +17,10 @@ experiments/optuna_rl.db
 experiments/*.jsonl
 experiments/runs/
 experiments/cache/
+experiments/ca_runs/
+experiments/tribe_runs/
+experiments/adaptive_runs/
+experiments/options_regime_runs/
 
 # JAX cache
 .jax_cache/
@@ -37,3 +41,6 @@ _bench_tmp.yaml
 # OS
 .DS_Store
 Thumbs.db
+
+# Logs
+.pip-cache
